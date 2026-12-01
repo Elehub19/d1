@@ -1,6 +1,6 @@
 {
   "info": {
-    "name": "Skypro — этап I",
+    "name": "Skypro — API с PostgreSQL",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "auth": {
@@ -36,129 +36,15 @@
       "value": "1"
     },
     {
-      "key": "adId",
+      "key": "commentId",
       "value": "1"
     },
     {
-      "key": "commentId",
-      "value": "1"
+      "key": "adImage",
+      "value": ""
     }
   ],
   "item": [
-    {
-      "name": "Обновление пароля",
-      "request": {
-        "method": "POST",
-        "url": "{{baseUrl}}/users/set_password",
-        "header": [
-          {
-            "key": "Content-Type",
-            "value": "application/json"
-          }
-        ],
-        "body": {
-          "mode": "raw",
-          "raw": "{\n  \"currentPassword\": \"{{password}}\",\n  \"newPassword\": \"password123\"\n}",
-          "options": {
-            "raw": {
-              "language": "json"
-            }
-          }
-        }
-      },
-      "event": [
-        {
-          "listen": "test",
-          "script": {
-            "type": "text/javascript",
-            "exec": [
-              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
-              "pm.test(\"Тело ответа пустое\", () => pm.expect(pm.response.text()).to.eql(\"\"));"
-            ]
-          }
-        }
-      ]
-    },
-    {
-      "name": "Получение информации об авторизованном пользователе",
-      "request": {
-        "method": "GET",
-        "url": "{{baseUrl}}/users/me"
-      },
-      "event": [
-        {
-          "listen": "test",
-          "script": {
-            "type": "text/javascript",
-            "exec": [
-              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));"
-            ]
-          }
-        }
-      ]
-    },
-    {
-      "name": "Обновление информации об авторизованном пользователе",
-      "request": {
-        "method": "PATCH",
-        "url": "{{baseUrl}}/users/me",
-        "header": [
-          {
-            "key": "Content-Type",
-            "value": "application/json"
-          }
-        ],
-        "body": {
-          "mode": "raw",
-          "raw": "{\n  \"firstName\": \"Иван\",\n  \"lastName\": \"Иванов\",\n  \"phone\": \"+79990001122\"\n}",
-          "options": {
-            "raw": {
-              "language": "json"
-            }
-          }
-        }
-      },
-      "event": [
-        {
-          "listen": "test",
-          "script": {
-            "type": "text/javascript",
-            "exec": [
-              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));"
-            ]
-          }
-        }
-      ]
-    },
-    {
-      "name": "Обновление аватара авторизованного пользователя",
-      "request": {
-        "method": "PATCH",
-        "url": "{{baseUrl}}/users/me/image",
-        "body": {
-          "mode": "formdata",
-          "formdata": [
-            {
-              "key": "image",
-              "type": "file",
-              "src": "src/test/resources/test-image.png"
-            }
-          ]
-        }
-      },
-      "event": [
-        {
-          "listen": "test",
-          "script": {
-            "type": "text/javascript",
-            "exec": [
-              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
-              "pm.test(\"Тело ответа пустое\", () => pm.expect(pm.response.text()).to.eql(\"\"));"
-            ]
-          }
-        }
-      ]
-    },
     {
       "name": "Регистрация пользователя",
       "request": {
@@ -175,7 +61,7 @@
         ],
         "body": {
           "mode": "raw",
-          "raw": "{\n  \"username\": \"{{registerUsername}}\",\n  \"password\": \"password123\",\n  \"firstName\": \"Иван\",\n  \"lastName\": \"Иванов\",\n  \"phone\": \"+79990001122\",\n  \"role\": \"USER\"\n}",
+          "raw": "{\n  \"username\": \"{{username}}\",\n  \"password\": \"password123\",\n  \"firstName\": \"Иван\",\n  \"lastName\": \"Иванов\",\n  \"phone\": \"+79990001122\",\n  \"role\": \"USER\"\n}",
           "options": {
             "raw": {
               "language": "json"
@@ -189,7 +75,8 @@
           "script": {
             "type": "text/javascript",
             "exec": [
-              "pm.variables.set(\"registerUsername\", \"stage1-\" + Date.now() + \"@example.com\");"
+              "pm.collectionVariables.set(\"username\", \"test-\" + Date.now() + \"@example.com\");",
+              "pm.collectionVariables.set(\"password\", \"password123\");"
             ]
           }
         },
@@ -243,12 +130,43 @@
       ]
     },
     {
-      "name": "Получение всех объявлений",
+      "name": "Получение информации об авторизованном пользователе",
       "request": {
         "method": "GET",
-        "url": "{{baseUrl}}/ads",
-        "auth": {
-          "type": "noauth"
+        "url": "{{baseUrl}}/users/me"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"Профиль зарегистрированного пользователя\", () => pm.expect(pm.response.json().email).to.eql(pm.collectionVariables.get(\"username\")));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Обновление информации об авторизованном пользователе",
+      "request": {
+        "method": "PATCH",
+        "url": "{{baseUrl}}/users/me",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"firstName\": \"Иван\",\n  \"lastName\": \"Иванов\",\n  \"phone\": \"+79990001122\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
         }
       },
       "event": [
@@ -258,7 +176,36 @@
             "type": "text/javascript",
             "exec": [
               "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
-              "pm.test(\"Пустой список\", () => pm.expect(pm.response.json()).to.eql({count: 0, results: []}));"
+              "pm.test(\"Профиль обновлён\", () => pm.expect(pm.response.json().firstName).to.eql(JSON.parse(pm.request.body.raw).firstName));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Обновление аватара авторизованного пользователя",
+      "request": {
+        "method": "PATCH",
+        "url": "{{baseUrl}}/users/me/image",
+        "body": {
+          "mode": "formdata",
+          "formdata": [
+            {
+              "key": "image",
+              "type": "file",
+              "src": "src/test/resources/test-image.png"
+            }
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"Тело ответа пустое\", () => pm.expect(pm.response.text()).to.eql(\"\"));"
             ]
           }
         }
@@ -293,6 +240,89 @@
             "type": "text/javascript",
             "exec": [
               "pm.test(\"HTTP 201\", () => pm.response.to.have.status(201));",
+              "pm.test(\"Ответ содержит ID\", () => pm.expect(pm.response.json().pk).to.be.a(\"number\"));",
+              "pm.collectionVariables.set(\"id\", String(pm.response.json().pk));",
+              "pm.collectionVariables.set(\"adImage\", pm.response.json().image);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Получение загруженного изображения",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}{{adImage}}",
+        "auth": {
+          "type": "noauth"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Получение всех объявлений",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/ads",
+        "auth": {
+          "type": "noauth"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"Созданное объявление есть в выдаче\", () => pm.expect(pm.response.json().results.some(ad => ad.pk === Number(pm.collectionVariables.get(\"id\")))).to.be.true);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Получение объявлений авторизованного пользователя",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/ads/me"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"Объявление принадлежит пользователю\", () => pm.expect(pm.response.json().results.map(ad => ad.pk)).to.include(Number(pm.collectionVariables.get(\"id\"))));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Получение информации об объявлении",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/ads/{{id}}"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
               "pm.test(\"Ответ содержит ID\", () => pm.expect(pm.response.json().pk).to.be.a(\"number\"));"
             ]
           }
@@ -346,17 +376,33 @@
             "type": "text/javascript",
             "exec": [
               "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
-              "pm.test(\"Ответ содержит ID\", () => pm.expect(pm.response.json().pk).to.be.a(\"number\"));"
+              "pm.test(\"Ответ содержит ID\", () => pm.expect(pm.response.json().pk).to.be.a(\"number\"));",
+              "pm.collectionVariables.set(\"commentId\", String(pm.response.json().pk));"
             ]
           }
         }
       ]
     },
     {
-      "name": "Получение информации об объявлении",
+      "name": "Обновление комментария",
       "request": {
-        "method": "GET",
-        "url": "{{baseUrl}}/ads/{{id}}"
+        "method": "PATCH",
+        "url": "{{baseUrl}}/ads/{{id}}/comments/{{commentId}}",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"text\": \"Объявление ещё актуально?\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
       },
       "event": [
         {
@@ -365,17 +411,18 @@
             "type": "text/javascript",
             "exec": [
               "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
-              "pm.test(\"Ответ содержит ID\", () => pm.expect(pm.response.json().pk).to.be.a(\"number\"));"
+              "pm.test(\"Ответ содержит ID\", () => pm.expect(pm.response.json().pk).to.be.a(\"number\"));",
+              "pm.test(\"Комментарий изменён\", () => pm.expect(pm.response.json().text).to.eql(JSON.parse(pm.request.body.raw).text));"
             ]
           }
         }
       ]
     },
     {
-      "name": "Удаление объявления",
+      "name": "Удаление комментария",
       "request": {
         "method": "DELETE",
-        "url": "{{baseUrl}}/ads/{{id}}"
+        "url": "{{baseUrl}}/ads/{{id}}/comments/{{commentId}}"
       },
       "event": [
         {
@@ -383,7 +430,7 @@
           "script": {
             "type": "text/javascript",
             "exec": [
-              "pm.test(\"HTTP 204\", () => pm.response.to.have.status(204));",
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
               "pm.test(\"Тело ответа пустое\", () => pm.expect(pm.response.text()).to.eql(\"\"));"
             ]
           }
@@ -418,79 +465,8 @@
             "type": "text/javascript",
             "exec": [
               "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
-              "pm.test(\"Ответ содержит ID\", () => pm.expect(pm.response.json().pk).to.be.a(\"number\"));"
-            ]
-          }
-        }
-      ]
-    },
-    {
-      "name": "Удаление комментария",
-      "request": {
-        "method": "DELETE",
-        "url": "{{baseUrl}}/ads/{{adId}}/comments/{{commentId}}"
-      },
-      "event": [
-        {
-          "listen": "test",
-          "script": {
-            "type": "text/javascript",
-            "exec": [
-              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
-              "pm.test(\"Тело ответа пустое\", () => pm.expect(pm.response.text()).to.eql(\"\"));"
-            ]
-          }
-        }
-      ]
-    },
-    {
-      "name": "Обновление комментария",
-      "request": {
-        "method": "PATCH",
-        "url": "{{baseUrl}}/ads/{{adId}}/comments/{{commentId}}",
-        "header": [
-          {
-            "key": "Content-Type",
-            "value": "application/json"
-          }
-        ],
-        "body": {
-          "mode": "raw",
-          "raw": "{\n  \"text\": \"Объявление ещё актуально?\"\n}",
-          "options": {
-            "raw": {
-              "language": "json"
-            }
-          }
-        }
-      },
-      "event": [
-        {
-          "listen": "test",
-          "script": {
-            "type": "text/javascript",
-            "exec": [
-              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
-              "pm.test(\"Ответ содержит ID\", () => pm.expect(pm.response.json().pk).to.be.a(\"number\"));"
-            ]
-          }
-        }
-      ]
-    },
-    {
-      "name": "Получение объявлений авторизованного пользователя",
-      "request": {
-        "method": "GET",
-        "url": "{{baseUrl}}/ads/me"
-      },
-      "event": [
-        {
-          "listen": "test",
-          "script": {
-            "type": "text/javascript",
-            "exec": [
-              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
-              "pm.test(\"Пустой список\", () => pm.expect(pm.response.json()).to.eql({count: 0, results: []}));"
+              "pm.test(\"Ответ содержит ID\", () => pm.expect(pm.response.json().pk).to.be.a(\"number\"));",
+              "pm.test(\"Данные обновились\", () => pm.expect(pm.response.json().price).to.eql(JSON.parse(pm.request.body.raw).price));"
             ]
           }
         }
@@ -519,6 +495,115 @@
             "type": "text/javascript",
             "exec": [
               "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Удаление объявления",
+      "request": {
+        "method": "DELETE",
+        "url": "{{baseUrl}}/ads/{{id}}"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 204\", () => pm.response.to.have.status(204));",
+              "pm.test(\"Тело ответа пустое\", () => pm.expect(pm.response.text()).to.eql(\"\"));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Удалённое объявление",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/ads/{{id}}"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 404\", () => pm.response.to.have.status(404));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Обновление пароля",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/users/set_password",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"currentPassword\": \"{{password}}\", \"newPassword\": \"password456\"}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"Тело ответа пустое\", () => pm.expect(pm.response.text()).to.eql(\"\"));",
+              "pm.collectionVariables.set(\"password\", \"password456\");"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Вход с новым паролем",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/login",
+        "auth": {
+          "type": "noauth"
+        },
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"username\": \"{{username}}\",\n  \"password\": \"{{password}}\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"Тело ответа пустое\", () => pm.expect(pm.response.text()).to.eql(\"\"));"
             ]
           }
         }
