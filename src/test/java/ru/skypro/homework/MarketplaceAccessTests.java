@@ -1,6 +1,7 @@
 package ru.skypro.homework;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.httpBasic;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -22,9 +23,14 @@ import org.springframework.core.io.ClassPathResource;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mock.web.MockMultipartFile;
+import org.springframework.security.core.userdetails.User;
+import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.security.provisioning.UserDetailsManager;
+import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.ResultMatcher;
 import org.springframework.transaction.annotation.Transactional;
 import ru.skypro.homework.repository.UserRepository;
 
@@ -45,6 +51,7 @@ class MarketplaceAccessTests {
     @Autowired private PasswordEncoder encoder;
     @Autowired private JdbcTemplate jdbc;
     @Autowired private EntityManager entityManager;
+    @Autowired private UserDetailsManager accounts;
 
     @Test
     void registeredUserIsAuthenticatedFromTheDatabase() throws Exception {
@@ -109,6 +116,84 @@ class MarketplaceAccessTests {
                 .andExpect(status().isNoContent());
         mvc.perform(get("/ads/{id}/comments", adId).with(httpBasic(OWNER, PASSWORD)))
                 .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void publicAdsCanBeReadWithoutACredentialsHeader() throws Exception {
+        mvc.perform(get("/ads"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.count").isNumber())
+                .andExpect(jsonPath("$.results").isArray());
+    }
+
+    @Test
+    @WithMockUser(roles = "OBSERVER")
+    void filterRejectsWritesForAnUnsupportedRole() throws Exception {
+        mvc.perform(post("/ads")).andExpect(status().isForbidden());
+        mvc.perform(patch("/ads/1")).andExpect(status().isForbidden());
+        mvc.perform(delete("/ads/1/comments/1")).andExpect(status().isForbidden());
+    }
+
+    @Test
+    void wrongLoginReturns401AndWrongCurrentPasswordReturns400() throws Exception {
+        register(OWNER);
+        mvc.perform(
+                        post("/login")
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content(
+                                        json.writeValueAsBytes(
+                                                Map.of("username", OWNER, "password", "wrong"))))
+                .andExpect(status().isUnauthorized());
+
+        changePassword("wrongPass1", "replacement123", status().isBadRequest());
+        changePassword(PASSWORD, "123", status().isBadRequest());
+        changePassword(PASSWORD, "replacement123", status().isOk());
+        mvc.perform(get("/users/me").with(httpBasic(OWNER, PASSWORD)))
+                .andExpect(status().isUnauthorized());
+        mvc.perform(get("/users/me").with(httpBasic(OWNER, "replacement123")))
+                .andExpect(status().isOk());
+
+        entityManager.clear();
+        String hash = users.findByEmail(OWNER).orElseThrow().getPasswordHash();
+        assertThat(hash).isNotEqualTo("replacement123");
+        assertThat(encoder.matches("replacement123", hash)).isTrue();
+    }
+
+    @Test
+    void managesCredentialsAndAccountStatusInTheDatabase() {
+        String name = "manager@example.com";
+        var account =
+                User.withUsername(name).password(encoder.encode(PASSWORD)).roles("USER").build();
+
+        accounts.createUser(account);
+        assertThat(accounts.userExists(name)).isTrue();
+        assertThat(accounts.loadUserByUsername(name).isEnabled()).isTrue();
+
+        accounts.updateUser(User.withUserDetails(account).disabled(true).roles("ADMIN").build());
+        var disabled = accounts.loadUserByUsername(name);
+        assertThat(disabled.isEnabled()).isFalse();
+        assertThat(disabled.getAuthorities()).extracting("authority").containsExactly("ROLE_ADMIN");
+
+        accounts.deleteUser(name);
+        assertThat(accounts.userExists(name)).isFalse();
+        assertThatThrownBy(() -> accounts.loadUserByUsername(name))
+                .isInstanceOf(UsernameNotFoundException.class);
+    }
+
+    private void changePassword(String oldPassword, String newPassword, ResultMatcher expected)
+            throws Exception {
+        mvc.perform(
+                        post("/users/set_password")
+                                .with(httpBasic(OWNER, PASSWORD))
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content(
+                                        json.writeValueAsBytes(
+                                                Map.of(
+                                                        "currentPassword",
+                                                        oldPassword,
+                                                        "newPassword",
+                                                        newPassword))))
+                .andExpect(expected);
     }
 
     private void register(String email) throws Exception {
