@@ -9,6 +9,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RestController;
@@ -37,9 +38,9 @@ public class AuthController {
     @Operation(operationId = "login", summary = "Авторизация пользователя", tags = "Авторизация")
     @ApiResponse(responseCode = "200", description = "OK", content = @Content)
     @ApiResponse(responseCode = "401", description = "Unauthorized", content = @Content)
-    public ResponseEntity<Void> login(@RequestBody(required = false) @Valid Optional<Login> body) {
-        return body.filter(login -> authService.login(login.getUsername(), login.getPassword()))
-                .map(ignored -> ResponseEntity.ok().<Void>build())
-                .orElseGet(() -> ResponseEntity.status(HttpStatus.UNAUTHORIZED).build());
+    public ResponseEntity<Void> login(@RequestBody(required = false) Optional<Login> body) {
+        Login login = body.orElseThrow(() -> new BadCredentialsException("Укажите логин и пароль"));
+        authService.login(login.getUsername(), login.getPassword());
+        return ResponseEntity.ok().build();
     }
 }
