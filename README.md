@@ -1,6 +1,6 @@
 # Площадка для перепродажи вещей
 
-Второй этап дипломного проекта Skypro с исправлениями по проверке. Бэкенд на Java 11 и Spring Boot 2.7. Контракт API описан в файле [openapi.yaml](openapi.yaml).
+Первый этап дипломного проекта Skypro. Бэкенд на Java 11 и Spring Boot 2.7. Контракт API описан в файле [openapi.yaml](openapi.yaml).
 
 ## Запуск на Windows
 
