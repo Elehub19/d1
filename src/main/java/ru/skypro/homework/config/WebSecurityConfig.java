@@ -8,17 +8,16 @@ import java.util.List;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
+import org.springframework.security.authentication.AuthenticationManager;
+import org.springframework.security.config.annotation.authentication.configuration.AuthenticationConfiguration;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.http.SessionCreationPolicy;
-import org.springframework.security.core.userdetails.User;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
-import org.springframework.security.provisioning.InMemoryUserDetailsManager;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
-import ru.skypro.homework.dto.Role;
 
 @Configuration
 @SecurityScheme(
@@ -30,21 +29,14 @@ public class WebSecurityConfig {
     public static final String BASIC_AUTH_SCHEME = "basicAuth";
 
     private static final String FRONTEND_ORIGIN = "http://localhost:3000";
-    private static final String DEMO_USERNAME = "user@gmail.com";
-    private static final String DEMO_PASSWORD = "password";
     private static final String[] PUBLIC_DOCUMENTATION = {
         "/swagger-ui.html", "/swagger-ui/**", "/v3/api-docs", "/v3/api-docs/**"
     };
 
     @Bean
-    public InMemoryUserDetailsManager userDetailsService(PasswordEncoder encoder) {
-        return new InMemoryUserDetailsManager(
-                User.builder()
-                        .username(DEMO_USERNAME)
-                        .password(DEMO_PASSWORD)
-                        .passwordEncoder(encoder::encode)
-                        .roles(Role.USER.name())
-                        .build());
+    public AuthenticationManager authenticationManager(AuthenticationConfiguration configuration)
+            throws Exception {
+        return configuration.getAuthenticationManager();
     }
 
     @Bean
@@ -60,7 +52,7 @@ public class WebSecurityConfig {
                                         .permitAll()
                                         .mvcMatchers(HttpMethod.POST, "/login", "/register")
                                         .permitAll()
-                                        .mvcMatchers(HttpMethod.GET, "/ads")
+                                        .mvcMatchers(HttpMethod.GET, "/ads", "/images/*")
                                         .permitAll()
                                         .anyRequest()
                                         .authenticated())

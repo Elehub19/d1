@@ -6,8 +6,10 @@ import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
+import java.security.Principal;
 import java.util.Optional;
 import javax.validation.Valid;
+import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -25,11 +27,13 @@ import ru.skypro.homework.dto.Ad;
 import ru.skypro.homework.dto.Ads;
 import ru.skypro.homework.dto.CreateOrUpdateAd;
 import ru.skypro.homework.dto.ExtendedAd;
+import ru.skypro.homework.service.AdService;
 
 @RestController
+@RequiredArgsConstructor
 public class AdController {
 
-    private static final int STUB_AD_ID = 1;
+    private final AdService ads;
 
     @GetMapping(path = "/ads", produces = MediaType.APPLICATION_JSON_VALUE)
     @Operation(
@@ -44,7 +48,7 @@ public class AdController {
                             mediaType = MediaType.APPLICATION_JSON_VALUE,
                             schema = @Schema(implementation = Ads.class)))
     public ResponseEntity<Ads> getAllAds() {
-        return ResponseEntity.ok(new Ads());
+        return ResponseEntity.ok(ads.getAll());
     }
 
     @PostMapping(
@@ -66,8 +70,10 @@ public class AdController {
     @ApiResponse(responseCode = "401", description = "Unauthorized", content = @Content)
     public ResponseEntity<Ad> addAd(
             @RequestPart("properties") @Valid CreateOrUpdateAd properties,
-            @RequestPart("image") MultipartFile image) {
-        return ResponseEntity.status(HttpStatus.CREATED).body(adResponse(STUB_AD_ID, properties));
+            @RequestPart("image") MultipartFile image,
+            Principal principal) {
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .body(ads.create(principal.getName(), properties, image));
     }
 
     @GetMapping(path = "/ads/{id}", produces = MediaType.APPLICATION_JSON_VALUE)
@@ -86,9 +92,7 @@ public class AdController {
     @ApiResponse(responseCode = "401", description = "Unauthorized", content = @Content)
     @ApiResponse(responseCode = "404", description = "Not found", content = @Content)
     public ResponseEntity<ExtendedAd> getAds(@PathVariable("id") int id) {
-        ExtendedAd ad = new ExtendedAd();
-        ad.setPk(id);
-        return ResponseEntity.ok(ad);
+        return ResponseEntity.ok(ads.get(id));
     }
 
     @DeleteMapping("/ads/{id}")
@@ -101,7 +105,8 @@ public class AdController {
     @ApiResponse(responseCode = "401", description = "Unauthorized", content = @Content)
     @ApiResponse(responseCode = "403", description = "Forbidden", content = @Content)
     @ApiResponse(responseCode = "404", description = "Not found", content = @Content)
-    public ResponseEntity<Void> removeAd(@PathVariable("id") int id) {
+    public ResponseEntity<Void> removeAd(@PathVariable("id") int id, Principal principal) {
+        ads.delete(id, principal.getName());
         return ResponseEntity.noContent().build();
     }
 
@@ -126,8 +131,10 @@ public class AdController {
     @ApiResponse(responseCode = "404", description = "Not found", content = @Content)
     public ResponseEntity<Ad> updateAds(
             @PathVariable("id") int id,
-            @RequestBody(required = false) @Valid Optional<CreateOrUpdateAd> body) {
-        return ResponseEntity.ok(adResponse(id, body.orElseGet(CreateOrUpdateAd::new)));
+            @RequestBody(required = false) @Valid Optional<CreateOrUpdateAd> body,
+            Principal principal) {
+        return ResponseEntity.ok(
+                ads.update(id, principal.getName(), body.orElseGet(CreateOrUpdateAd::new)));
     }
 
     @GetMapping(path = "/ads/me", produces = MediaType.APPLICATION_JSON_VALUE)
@@ -144,8 +151,8 @@ public class AdController {
                             mediaType = MediaType.APPLICATION_JSON_VALUE,
                             schema = @Schema(implementation = Ads.class)))
     @ApiResponse(responseCode = "401", description = "Unauthorized", content = @Content)
-    public ResponseEntity<Ads> getAdsMe() {
-        return ResponseEntity.ok(new Ads());
+    public ResponseEntity<Ads> getAdsMe(Principal principal) {
+        return ResponseEntity.ok(ads.getMine(principal.getName()));
     }
 
     @PatchMapping(
@@ -170,17 +177,11 @@ public class AdController {
     @ApiResponse(responseCode = "401", description = "Unauthorized", content = @Content)
     @ApiResponse(responseCode = "404", description = "Not found", content = @Content)
     public ResponseEntity<byte[]> updateImage(
-            @PathVariable("id") int id, @RequestPart("image") MultipartFile image) {
+            @PathVariable("id") int id,
+            @RequestPart("image") MultipartFile image,
+            Principal principal) {
         return ResponseEntity.ok()
                 .contentType(MediaType.APPLICATION_OCTET_STREAM)
-                .body(new byte[0]);
-    }
-
-    private Ad adResponse(int id, CreateOrUpdateAd properties) {
-        Ad ad = new Ad();
-        ad.setPk(id);
-        ad.setTitle(properties.getTitle());
-        ad.setPrice(properties.getPrice());
-        return ad;
+                .body(ads.updateImage(id, principal.getName(), image));
     }
 }

@@ -1,73 +1,47 @@
-GET http://localhost:8080/ads/1/comments
-Content-Type: application/json
-Authorization: Basic user@gmail.com password
+@baseUrl = http://localhost:8080
+@username = example@example.com
+@password = password123
 
-###
-POST http://localhost:8080/login
-Content-Type: application/json
-
-{
-  "username": "user@gmail.com",
-  "password": "password"
-}
-
-###
-POST http://localhost:8080/register
+### Регистрация
+POST {{baseUrl}}/register
 Content-Type: application/json
 
 {
-  "username": "user@gmail.com",
-  "password": "password",
-  "firstName": " asdad",
-  "lastName": " asdad",
-  "phone": " asdad",
+  "username": "{{username}}",
+  "password": "{{password}}",
+  "firstName": "Иван",
+  "lastName": "Иванов",
+  "phone": "+7 (999) 123-45-67",
   "role": "USER"
 }
 
-###
-GET http://localhost:8080/ads/me
+### Вход
+POST {{baseUrl}}/login
 Content-Type: application/json
-Authorization: Basic user@gmail.com password
-
-###
-GET http://localhost:8080/users/me
-Content-Type: application/json
-Authorization: Basic user@gmail.com password
-
-###
-PATCH http://localhost:8080/users/me
-Content-Type: application/json
-Authorization: Basic user@gmail.com password
 
 {
-  "phone": "33333",
-  "lastName": "Ivanov",
-  "firstName": "Ivan"
+  "username": "{{username}}",
+  "password": "{{password}}"
 }
 
-###
-GET http://localhost:8080/ads
-Content-Type: application/json
-Authorization: Basic user@gmail.com password
+### Профиль
+GET {{baseUrl}}/users/me
+Authorization: Basic {{username}} {{password}}
 
-###
-POST http://localhost:8080/users/set_password
+### Обновление профиля
+PATCH {{baseUrl}}/users/me
+Authorization: Basic {{username}} {{password}}
 Content-Type: application/json
-Authorization: Basic user@gmail.com password
 
 {
-  "newPassword": "password",
-  "currentPassword": "password1"
+  "firstName": "Иван",
+  "lastName": "Петров",
+  "phone": "+79991234567"
 }
 
-###
-POST http://localhost:8080/ads
-Content-Type: application/json
-Authorization: Basic user@gmail.com password
+### Общий список
+GET {{baseUrl}}/ads
 
-{
-  "price": 123,
-  "description": "123",
-  "title": "123"
-}
-
+### Мои объявления
+GET {{baseUrl}}/ads/me
+Authorization: Basic {{username}} {{password}}
