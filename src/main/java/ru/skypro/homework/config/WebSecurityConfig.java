@@ -18,6 +18,7 @@ import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
+import ru.skypro.homework.dto.Role;
 
 @Configuration
 @SecurityScheme(
@@ -29,6 +30,8 @@ public class WebSecurityConfig {
     public static final String BASIC_AUTH_SCHEME = "basicAuth";
 
     private static final String FRONTEND_ORIGIN = "http://localhost:3000";
+    private static final String[] RESOURCE_PATHS = {"/ads", "/ads/**", "/comments/**", "/users/**"};
+    private static final String[] MARKETPLACE_ROLES = {Role.USER.name(), Role.ADMIN.name()};
     private static final String[] PUBLIC_DOCUMENTATION = {
         "/swagger-ui.html", "/swagger-ui/**", "/v3/api-docs", "/v3/api-docs/**"
     };
@@ -52,8 +55,18 @@ public class WebSecurityConfig {
                                         .permitAll()
                                         .mvcMatchers(HttpMethod.POST, "/login", "/register")
                                         .permitAll()
-                                        .mvcMatchers(HttpMethod.GET, "/ads", "/images/*")
+                                        .mvcMatchers(HttpMethod.GET, "/ads")
                                         .permitAll()
+                                        .mvcMatchers(HttpMethod.GET, "/images/*")
+                                        .permitAll()
+                                        .mvcMatchers(HttpMethod.POST, RESOURCE_PATHS)
+                                        .hasAnyRole(MARKETPLACE_ROLES)
+                                        .mvcMatchers(HttpMethod.PATCH, RESOURCE_PATHS)
+                                        .hasAnyRole(MARKETPLACE_ROLES)
+                                        .mvcMatchers(HttpMethod.PUT, RESOURCE_PATHS)
+                                        .hasAnyRole(MARKETPLACE_ROLES)
+                                        .mvcMatchers(HttpMethod.DELETE, RESOURCE_PATHS)
+                                        .hasAnyRole(MARKETPLACE_ROLES)
                                         .anyRequest()
                                         .authenticated())
                 .httpBasic(withDefaults())
@@ -64,7 +77,7 @@ public class WebSecurityConfig {
     public CorsConfigurationSource corsConfigurationSource() {
         CorsConfiguration cors = new CorsConfiguration();
         cors.setAllowedOrigins(List.of(FRONTEND_ORIGIN));
-        cors.setAllowedMethods(List.of("GET", "POST", "PATCH", "DELETE", "OPTIONS"));
+        cors.setAllowedMethods(List.of("GET", "POST", "PATCH", "PUT", "DELETE", "OPTIONS"));
         cors.setAllowedHeaders(List.of("Authorization", "Content-Type"));
         cors.setAllowCredentials(true);
         UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();

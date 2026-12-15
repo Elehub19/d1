@@ -9,6 +9,7 @@ import java.security.Principal;
 import java.util.Optional;
 import javax.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -18,6 +19,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestPart;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
+import org.springframework.web.server.ResponseStatusException;
 import ru.skypro.homework.config.WebSecurityConfig;
 import ru.skypro.homework.dto.NewPassword;
 import ru.skypro.homework.dto.UpdateUser;
@@ -35,10 +37,14 @@ public class UserController {
     @Operation(operationId = "setPassword", summary = "Обновление пароля", tags = "Пользователи")
     @ApiResponse(responseCode = "200", description = "OK", content = @Content)
     @ApiResponse(responseCode = "401", description = "Unauthorized", content = @Content)
-    @ApiResponse(responseCode = "403", description = "Forbidden", content = @Content)
+    @ApiResponse(responseCode = "400", description = "Bad Request", content = @Content)
     public ResponseEntity<Void> setPassword(
-            @RequestBody(required = false) @Valid Optional<NewPassword> body, Principal principal) {
-        users.changePassword(principal.getName(), body.orElseGet(NewPassword::new));
+            @RequestBody(required = false) @Valid Optional<NewPassword> body) {
+        users.changePassword(
+                body.orElseThrow(
+                        () ->
+                                new ResponseStatusException(
+                                        HttpStatus.BAD_REQUEST, "Укажите пароли")));
         return ResponseEntity.ok().build();
     }
 

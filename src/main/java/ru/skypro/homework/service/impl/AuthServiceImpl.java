@@ -2,9 +2,10 @@ package ru.skypro.homework.service.impl;
 
 import lombok.RequiredArgsConstructor;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.security.authentication.AccountStatusException;
 import org.springframework.security.authentication.AuthenticationManager;
+import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
-import org.springframework.security.core.AuthenticationException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import ru.skypro.homework.dto.Register;
@@ -23,16 +24,15 @@ public class AuthServiceImpl implements AuthService {
     private final UserMapper mapper;
 
     @Override
-    public boolean login(String userName, String password) {
-        if (userName == null || password == null) {
-            return false;
+    public void login(String username, String password) {
+        if (username == null || password == null) {
+            throw new BadCredentialsException("Неверный логин или пароль");
         }
         try {
-            return authenticationManager
-                    .authenticate(new UsernamePasswordAuthenticationToken(userName, password))
-                    .isAuthenticated();
-        } catch (AuthenticationException ex) {
-            return false;
+            authenticationManager.authenticate(
+                    new UsernamePasswordAuthenticationToken(username, password));
+        } catch (AccountStatusException ex) {
+            throw new BadCredentialsException("Неверный логин или пароль", ex);
         }
     }
 
