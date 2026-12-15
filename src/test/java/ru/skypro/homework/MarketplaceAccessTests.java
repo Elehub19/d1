@@ -235,4 +235,62 @@ class MarketplaceAccessTests {
             return json.readTree(response.getResponse().getContentAsByteArray()).get("pk").asInt();
         }
     }
+
+    @Test
+    void avatarAndAdImagesAreServedFromDisk() throws Exception {
+        register(OWNER);
+        int id = createAd();
+        byte[] png;
+        try (InputStream input = new ClassPathResource("test-image.png").getInputStream()) {
+            png = input.readAllBytes();
+        }
+        for (String resource : java.util.List.of("/users/me", "/ads/" + id)) {
+            mvc.perform(
+                            multipart(
+                                            org.springframework.http.HttpMethod.PATCH,
+                                            resource + "/image")
+                                    .file(
+                                            new MockMultipartFile(
+                                                    "image", "photo.png", "image/png", png))
+                                    .with(httpBasic(OWNER, PASSWORD)))
+                    .andExpect(status().isOk());
+            var response =
+                    mvc.perform(get(resource).with(httpBasic(OWNER, PASSWORD)))
+                            .andExpect(status().isOk())
+                            .andReturn()
+                            .getResponse();
+            String url = json.readTree(response.getContentAsByteArray()).get("image").asText();
+            assertThat(url).startsWith("/images/");
+            assertThat(
+                            java.nio.file.Files.readAllBytes(
+                                    java.nio.file.Path.of(
+                                            "target/test-images",
+                                            url.substring("/images/".length()))))
+                    .isEqualTo(png);
+            assertThat(
+                            jdbc.queryForObject(
+                                    "SELECT COUNT(*) FROM images WHERE path = ?",
+                                    Integer.class,
+                                    url))
+                    .isZero();
+            var result = mvc.perform(get(url)).andExpect(status().isOk()).andReturn().getResponse();
+            assertThat(result.getContentType()).isEqualTo("image/png");
+            assertThat(result.getContentAsByteArray()).isEqualTo(png);
+        }
+    }
+
+    @Test
+    void existingDatabaseImagesRemainAvailable() throws Exception {
+        String url = "/images/" + java.util.UUID.randomUUID();
+        try (InputStream input = new ClassPathResource("test-image.png").getInputStream()) {
+            byte[] png = input.readAllBytes();
+            jdbc.update(
+                    "INSERT INTO images (path, media_type, content) VALUES (?, ?, ?)",
+                    url,
+                    "image/png",
+                    png);
+            var result = mvc.perform(get(url)).andExpect(status().isOk()).andReturn().getResponse();
+            assertThat(result.getContentAsByteArray()).isEqualTo(png);
+        }
+    }
 }

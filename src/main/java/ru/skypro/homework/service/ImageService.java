@@ -2,19 +2,21 @@ package ru.skypro.homework.service;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.NoSuchFileException;
 import java.util.Arrays;
 import java.util.UUID;
-import lombok.RequiredArgsConstructor;
 import lombok.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.server.ResponseStatusException;
 
 @Service
-@RequiredArgsConstructor
+@lombok.extern.slf4j.Slf4j
 public class ImageService {
 
     public static final String PATH_PREFIX = "/images/";
@@ -23,7 +25,29 @@ public class ImageService {
 
     private final JdbcTemplate jdbc;
 
+    private final ImageFiles files;
+
+    public ImageService(
+            JdbcTemplate jdbc,
+            @org.springframework.beans.factory.annotation.Value("${app.images.directory}")
+                    String directory) {
+        this.jdbc = jdbc;
+        this.files = new ImageFiles(directory);
+    }
+
     public StoredImage get(UUID id) {
+        try {
+            byte[] bytes = files.read(id);
+            return new StoredImage(PATH_PREFIX + id, imageType(bytes), bytes);
+        } catch (NoSuchFileException ex) {
+            return getLegacyImage(id);
+        } catch (IOException ex) {
+            throw new ResponseStatusException(
+                    HttpStatus.INTERNAL_SERVER_ERROR, "Ошибка чтения изображения", ex);
+        }
+    }
+
+    private StoredImage getLegacyImage(UUID id) {
         return jdbc
                 .query(
                         "SELECT path, media_type, content FROM images WHERE path = ?",
@@ -50,13 +74,25 @@ public class ImageService {
                     HttpStatus.BAD_REQUEST, "Не удалось прочитать изображение", ex);
         }
         MediaType type = imageType(content);
-        String path = PATH_PREFIX + UUID.randomUUID();
-        jdbc.update(
-                "INSERT INTO images (path, media_type, content) VALUES (?, ?, ?)",
-                path,
-                type.toString(),
-                content);
-        return new StoredImage(path, type, content);
+        UUID id = UUID.randomUUID();
+        try {
+            files.write(id, content);
+        } catch (IOException ex) {
+            throw new ResponseStatusException(
+                    HttpStatus.INTERNAL_SERVER_ERROR, "Ошибка сохранения изображения", ex);
+        }
+        if (TransactionSynchronizationManager.isSynchronizationActive()) {
+            TransactionSynchronizationManager.registerSynchronization(
+                    new TransactionSynchronization() {
+                        @Override
+                        public void afterCompletion(int status) {
+                            if (status == STATUS_ROLLED_BACK) {
+                                removeFile(id);
+                            }
+                        }
+                    });
+        }
+        return new StoredImage(PATH_PREFIX + id, type, content);
     }
 
     StoredImage replace(String previous, MultipartFile file) {
@@ -66,8 +102,29 @@ public class ImageService {
     }
 
     void delete(String path) {
-        if (path != null && path.startsWith(PATH_PREFIX)) {
-            jdbc.update("DELETE FROM images WHERE path = ?", path);
+        if (path == null || !path.startsWith(PATH_PREFIX)) {
+            return;
+        }
+        UUID id = UUID.fromString(path.substring(PATH_PREFIX.length()));
+        jdbc.update("DELETE FROM images WHERE path = ?", path);
+        if (TransactionSynchronizationManager.isSynchronizationActive()) {
+            TransactionSynchronizationManager.registerSynchronization(
+                    new TransactionSynchronization() {
+                        @Override
+                        public void afterCommit() {
+                            removeFile(id);
+                        }
+                    });
+        } else {
+            removeFile(id);
+        }
+    }
+
+    private void removeFile(UUID id) {
+        try {
+            files.delete(id);
+        } catch (IOException ex) {
+            log.warn("Не удалось удалить файл {}", id, ex);
         }
     }
 
